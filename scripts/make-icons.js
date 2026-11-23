@@ -7,6 +7,7 @@ const zlib = require('node:zlib');
 
 const BG = [15, 107, 90], RING = [253, 248, 236], DOT = [240, 138, 75];
 
+// CRC-32 checksum (PNG chunks need one).
 function crc32(buf) {
   let c, crc = 0xffffffff;
   for (let n = 0; n < buf.length; n++) {
@@ -16,6 +17,7 @@ function crc32(buf) {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
+// One PNG chunk: length, type, data and checksum.
 function chunk(type, data) {
   const len = Buffer.alloc(4);
   len.writeUInt32BE(data.length);
@@ -24,6 +26,7 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 }
+// A PNG file from raw RGBA pixels (no image library needed).
 function png(size, rgba) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
@@ -54,6 +57,7 @@ function shade(x, y, maskable) {
   return BG;
 }
 
+// Draws the app icon at a size (maskable: with the safe margin Android needs).
 function render(size, maskable) {
   const buf = Buffer.alloc(size * size * 4);
   const SS = 4;

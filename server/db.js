@@ -1,4 +1,6 @@
 'use strict';
+// The database: SQLite (built into Node), its schema, upgrades for older databases, and the
+// demo data (12 participants with two months of sessions, the same every time).
 const { DatabaseSync } = require('node:sqlite');
 
 const SCHEMA = `
@@ -107,6 +109,7 @@ CREATE INDEX IF NOT EXISTS idx_sets_session ON session_sets(session_id);
 CREATE INDEX IF NOT EXISTS idx_dosages_participant ON dosages(participant_id);
 `;
 
+// Opens (or creates) the SQLite database, applies the schema and upgrades older databases.
 function open(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON;');
@@ -127,6 +130,7 @@ function migrate(db) {
   const pcols = db.prepare('PRAGMA table_info(participants)').all().map((c) => c.name);
   if (!pcols.includes('fusion_cfg')) db.exec('ALTER TABLE participants ADD COLUMN fusion_cfg TEXT');
 }
+// Rebuilds session_sets with foreign keys off (SQLite's procedure for changing a table).
 function rebuildSets(db) {
   const oldCols = db.prepare('PRAGMA table_info(session_sets)').all().map((c) => c.name);
   // SQLite's procedure for changing a table: foreign keys off while it is rebuilt.
@@ -138,6 +142,7 @@ function rebuildSets(db) {
     if (fk) db.exec('PRAGMA foreign_keys = ON');
   }
 }
+// Copies session_sets into a table with the current schema, keeping every column it shares.
 function rebuildSetsTable(db, oldCols) {
   db.exec('BEGIN');
   try {
@@ -167,6 +172,7 @@ const EXERCISES = [
   ['Stretching', 'Flexibility', 'min', null, null, 'Wrist', 'Hold each stretch for 30 seconds. No bouncing.'],
 ];
 
+// Small seeded random number generator, so the demo data is the same every time.
 function mulberry32(a) {
   return () => {
     a |= 0;
@@ -197,6 +203,7 @@ const PEOPLE = [
   { name: 'Stanley Hruska', year: 1943, program: 'stroke', mode: 'home', status: 'waitlist', ref: 'WRHN fax referral', cond: 'Stroke (Aug 2026); cannot travel to the facility', goals: 'Start supervised exercise at home', plan: null },
 ];
 
+// Fills an empty database with the demo participants, doses and two months of sessions.
 function seed(db, now = Date.now()) {
   const rnd = mulberry32(198);
   const jitter = (sd) => (rnd() + rnd() + rnd() - 1.5) * sd * 2;
@@ -231,6 +238,7 @@ function seed(db, now = Date.now()) {
     if (!p.plan) continue;
 
     const a = p.a;
+    // Inserts one dose version with its exercises; returns its id.
     const mkDosage = (version, at, items, note, active) => {
       const id = Number(insD.run(pid, version, p.freq, p.rpe, note, 'S. Marsh, R.Kin', iso(at), active ? 1 : 0).lastInsertRowid);
       for (const [ex, sets, target, load] of items) insI.run(id, ex, sets, target, load);

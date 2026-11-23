@@ -15,6 +15,7 @@ const recordings = require('./recordings');
 const FILE = path.join(__dirname, 'stills.json');
 const FULL_BODY = [6, 7, 8, 9, 10, 11]; // hips, knees, ankles in the stored visibility list
 
+// Loads the joint angles measured from the exercise photos.
 function load() {
   if (!fs.existsSync(FILE)) return [];
   return JSON.parse(fs.readFileSync(FILE, 'utf8')).filter((s) => s.angles && FULL_BODY.every((i) => s.vis[i] > 0.5));
@@ -47,6 +48,7 @@ function jitterModel() {
   return sums.map((s) => Math.sqrt(s / Math.max(1, n)));
 }
 
+// Normally distributed random number (Box-Muller).
 function gauss(rng) {
   return Math.sqrt(-2 * Math.log(rng() + 1e-12)) * Math.cos(2 * Math.PI * rng());
 }
@@ -81,6 +83,7 @@ function transplant(still, rec, idx, rng) {
 // Upper-body movements can be done from almost any standing or sitting posture.
 const PORTABLE = new Set(['Bicep curl', 'Lateral arm raise', 'Stretching']);
 
+// Training windows built from photos: real postures held still, with natural sway.
 function trainingWindows(classes, stills, { perStill = 6, seed = 5 } = {}) {
   let a = seed;
   const rng = () => ((a = (a * 1664525 + 1013904223) >>> 0) / 4294967296);

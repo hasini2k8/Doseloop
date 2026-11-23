@@ -43,6 +43,7 @@
 
   const ago = (ms) => (ms < 2000 ? 'just now' : ms < 60000 ? `${Math.round(ms / 1000)} s ago` : `${Math.round(ms / 60000)} min ago`);
 
+  // Instructions shown until a wearable has sent readings over Wi-Fi.
   function setupHelp() {
     const url = location.origin;
     return `<div class="card dev-help">
@@ -69,6 +70,7 @@
     let chosen = null, closed = false, timer = null, built = false;
     let shownId = null, shownStamp = 0; // which reading is on screen, by when the device sent it
 
+    // Builds the empty tiles and charts once; tick() then fills them every second.
     function build() {
       body.innerHTML = `
         <div class="dev-tiles">
@@ -86,6 +88,7 @@
       built = true;
     }
 
+    // Updates one tile (value, line below it, colour); the number pops when it changes.
     function tile(id, value, sub, cls) {
       const t = body.querySelector(`#${id}`);
       const v = t.querySelector('[data-v]');
@@ -99,6 +102,7 @@
       t.className = `tile dev-tile ${cls || ''}`;
     }
 
+    // Draws the chosen wearable's latest readings and its last 5 minutes.
     function draw(list, detail) {
       // Device picker, only when there is more than one.
       pick.hidden = list.length < 2;
@@ -134,6 +138,7 @@
       ].filter(Boolean).join(' · ');
     }
 
+    // Fetches the latest readings and redraws, once a second while the page is open.
     async function tick() {
       if (closed) return;
       try {

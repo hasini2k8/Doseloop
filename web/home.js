@@ -196,6 +196,7 @@
         let parts = 0;
         let hr = Math.round((this.cfg.hrMax || 130) * 0.68);
         this.onLine('SET,START');
+        // One simulated rep (sometimes a partial) for the demo sensor.
         const rep = () => {
           if (Math.random() < 0.1) {
             parts++;
@@ -286,6 +287,7 @@
 
   // ---------- the developer person ----------
   const DEV_KEY = 'doseloop.dev.person';
+  // A developer-mode setting remembered on this device (d if not set).
   const devGet = (k, d) => {
     try {
       const v = JSON.parse(localStorage.getItem(`${DEV_KEY}.${k}`));
@@ -294,6 +296,7 @@
       return d;
     }
   };
+  // Remembers a developer-mode setting on this device.
   const devSet = (k, v) => {
     try {
       localStorage.setItem(`${DEV_KEY}.${k}`, JSON.stringify(v));
@@ -301,17 +304,21 @@
       /* remembered until the page reloads */
     }
   };
+  // A one-exercise plan item for the developer person.
   function devItem(e, target, set) {
     const t = target || (e.unit === 'min' ? 2 : 10);
     return { ...e, exercise_id: e.id, target: t, sets: set, set, load: '' };
   }
+  // Remembers the developer's chosen exercise and target for next time.
   function devRemember(step) {
     devSet('exercise', step.exercise_id);
     devSet(`target.${step.exercise_id}`, step.target);
   }
+  // Remembers the developer's watch + camera settings on this device (nothing is saved to a record).
   function devFusionSave(cfg) {
     devSet('fusion', cfg);
   }
+  // The developer person's plan: the last exercise chosen, one set at a time.
   function devPlan(exercises) {
     const e = exercises.find((x) => x.id === devGet('exercise', null)) || exercises[0];
     const item = devItem(e, devGet(`target.${e.id}`, null), 1);
@@ -324,6 +331,7 @@
   // Developer mode switch (passcode "testing"). While on, sessions record the watch and
   // camera data and can export it to Excel.
   function devPanel(box) {
+    // Draws the developer-mode card (on: what it records and the switch off; off: how to turn it on).
     const paint = () => {
       if (DL.dev.on) {
         box.innerHTML = `<div class="row spread"><div><b>${icon('spark')} Developer mode is on</b><div class="muted small">Sessions record the watch's readings, joint angles and a pose snapshot at every rep. Download them as an Excel workbook from the session screen.</div></div><button id="dev-off" class="ghost">Turn off</button></div>`;
@@ -409,6 +417,7 @@
 
     const history = [];
     const log = el.querySelector('#coach-log');
+    // Redraws the coach conversation (with a typing indicator while waiting).
     const drawChat = (pending) => {
       log.innerHTML = history.map((h) => `<div class="bubble ${h.role}">${esc(h.content)}${h.source ? `<div>${aiBadge(h.source, h.reason)}</div>` : ''}</div>`).join('') + (pending ? '<div class="bubble assistant muted">…</div>' : '');
       log.scrollTop = log.scrollHeight;
@@ -438,6 +447,7 @@
     const items = o.active.items;
     const fig = DL.figure(el.querySelector('#wfig'), { tone: 'dark', mode: 'loop' });
     let at = -1;
+    // Shows exercise k on the 3D figure and highlights it in the plan.
     const showItem = (k) => {
       at = k;
       fig.set(items[k].name, items[k].sensor_site);
@@ -599,6 +609,7 @@
     const formAlert = formCard.querySelector('.form-alert');
     const formRetry = formCard.querySelector('.form-retry');
     const angleCells = Object.fromEntries([...formCard.querySelectorAll('[data-a]')].map((td) => [td.dataset.a, td]));
+    // Sets the line under "Form camera" (amber when warn).
     const setFormStatus = (text, warn = false) => {
       formStatus.textContent = text;
       formStatus.classList.toggle('warn-text', warn);
@@ -609,6 +620,7 @@
     let lastCamMsg = 0;
     let lastTable = 0;
 
+    // Fills the joint-angle table from a camera frame (a dash for joints not clearly seen).
     function fillAngles(f) {
       for (const [n, l, r, il, ir] of JOINTS) {
         const val = (k, i) => (f.smooth && f.landmarks && f.landmarks[i].visibility >= 0.5 ? `${Math.round(f.smooth[k])}°` : '–');
@@ -690,6 +702,7 @@
       return '';
     }
 
+    // Shows the current form cue (if any) and highlights the joints it is about.
     function showForm() {
       evaluate();
       const active = formActive();
@@ -708,6 +721,7 @@
       }
     }
 
+    // Checks this frame's form during a set, and speaks a cue when a fault persists.
     function checkForm(f) {
       // Each rule checks that its own joints are clearly in view, so the whole body need not
       // be: a bicep curl can be checked from the waist up.
@@ -730,6 +744,7 @@
       if (events.some((e) => e.type === 'start')) draw();
     }
 
+    // Handles every camera frame: angles, form, rep counting, and what the camera can see.
     function onCamFrame(f) {
       if (closed) return;
       const stNow = steps[Math.min(idx, steps.length - 1)];
@@ -768,6 +783,7 @@
       }
     }
 
+    // Starts the form camera once (later calls get the same camera).
     function startFormCam() {
       if (formCam) return Promise.resolve(formCam);
       if (!formStarting) {
@@ -806,6 +822,7 @@
       return formStarting;
     }
 
+    // Stops the form camera for the rest of the session.
     function stopFormCam() {
       formOff = true;
       if (formCam) formCam.stop();
@@ -834,6 +851,7 @@
       Stretching: 'your shoulder, elbow and hip',
     };
 
+    // Updates the line over the camera picture: what to do so the camera can count.
     function showCam() {
       const st = steps[Math.min(idx, steps.length - 1)];
       let text = '', cls = '';
@@ -855,6 +873,7 @@
     const newSet = () => ({ reps: 0, partials: 0, tempo: [], rom: [], quality: [], repLog: [], hr: [], seconds: 0, feedback: null, hrHigh: false, cheered: [], cheer: null, agree: { confirmed: 0, single: 0, filled: 0 } });
     const mean = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
 
+    // Sends this set's progress to the Live class board (not for the developer person).
     function pushLive(status) {
       if (devPerson) return;
       const st = steps[Math.min(idx, steps.length - 1)];
@@ -865,6 +884,7 @@
     // (15+ reps, or timed). Each is said once per set; a set of 3 or fewer gets none.
     const CHEERS = [[0.5, 'Good job! You’re halfway there.'], [0.9, 'Almost there. Great work!']];
     let cheerTimer = null;
+    // The encouragement due now (halfway, almost there...), or null.
     function cheerDue(st) {
       const isMin = st.unit === 'min';
       const total = isMin ? st.target * 60 : st.target;
@@ -997,6 +1017,7 @@
       if (redraw) draw();
     }
 
+    // Records one counted rep (from any sensor): count, feedback, voice, and the dose reached.
     function applyRep(count, tempo, rom, quality, how = {}) {
       const st = steps[idx];
       // From the watch counting the body rising (sit-to-stand), the range is a rise in cm:
@@ -1028,6 +1049,7 @@
       draw();
     }
 
+    // Records a rep that was too shallow to count, and says so.
     function applyPartial(rom = null) {
       cur.lastRepAt = performance.now(); // still moving: a shallow rep is not a pause
       if (rec) rec.log('count', 'Partial rep, not counted', `range ${rom === null ? '?' : `${rom}°`} was under half the prescribed ${steps[idx].target_rom_deg}° or under 60% of the recent movement`);
@@ -1045,6 +1067,7 @@
       both: 'Watch and camera are both counting again.',
       none: 'I’ve lost track of you. Step into view, or count by hand.',
     };
+    // Tells watch + camera counting which sensors are working; true if the counting mode changed.
     function fusionHealth(t) {
       if (!fusion) return false;
       fusion.setHealth({ watch: !!tracker.port && t - (tracker.lastLineAt || 0) < fcfg.watchLostMs, camera: !!formCam && t - camSeenAt < fcfg.camLostMs });
@@ -1168,6 +1191,7 @@
       }, 1000);
       draw();
     }
+    // Cancels the "get into position" countdown before a set.
     function cancelCountdown(redraw = true) {
       if (!getReady) return;
       clearInterval(getReady.timer);
@@ -1285,6 +1309,7 @@
       next();
     });
 
+    // Moves to the next set or exercise (the developer repeats the same one).
     function next() {
       if (devPerson) {
         const st = steps[0];
@@ -1320,6 +1345,7 @@
       fresh = true;
       draw();
     }
+    // The developer's exercise and target picker.
     function devPicker(st) {
       return `<div class="card dev-card dev-picker" style="padding:14px 16px">
         <div class="row" style="align-items:end;gap:12px">
@@ -1329,6 +1355,7 @@
         <p class="muted small" style="margin:8px 0 0">Developer: pick any exercise, as many sets as you like. Nothing is saved to the database; download the Excel workbook below.</p>
       </div>`;
     }
+    // Makes the developer's exercise and target picker work.
     function wireDevPicker(root) {
       const ex = root.querySelector('#dev-ex');
       const tg = root.querySelector('#dev-target');
@@ -1391,6 +1418,7 @@
     // Live camera numbers on the dev card, twice a second: what the filter is doing and how sure
     // the pose model is of the body.
     let devLiveAt = 0;
+    // Shows the developer the live camera readings (twice a second).
     function devLive(f) {
       if (f.t - devLiveAt < 500) return;
       devLiveAt = f.t;
@@ -1404,6 +1432,7 @@
       const r = await rec.download();
       toast(`Saved ${r.name}`);
     });
+    // Makes the developer controls work (Excel export, video, motion recording).
     function wireDev(root) {
       const b = root.querySelector('#dev-xlsx');
       if (b) b.onclick = devDownload;
@@ -1442,6 +1471,7 @@
       </div>`;
     }
 
+    // Draws the session screen for the current exercise and set.
     function draw() {
       if (closed || idx >= steps.length) return;
       const st = steps[idx];
@@ -1544,6 +1574,7 @@
       fresh = false;
 
       el.querySelectorAll('[data-src]').forEach((b) => (b.onclick = act(() => pickSource(b.dataset.src))));
+      // Sets a button's click handler if the button is on screen.
       const on = (sel, fn) => {
         const b = el.querySelector(sel);
         if (b) b.onclick = fn;
@@ -1627,6 +1658,7 @@
       if (rec) rec.log('sensors', 'Watch connected over USB', 'no watch was online over Wi-Fi');
     }
 
+    // Switches how reps are counted (camera, watch, watch + camera, demo, by hand).
     async function pickSource(nextSource) {
       cancelCountdown(false);
       if (nextSource === source) return;
@@ -1674,6 +1706,7 @@
       draw();
     }
 
+    // After the last set: asks how hard it felt and about pain, then saves the session.
     function checkIn() {
       if (devPerson) {
         running = false;
@@ -1739,6 +1772,7 @@
       });
     }
 
+    // The end-of-session screen: what was done, streak, and what happens next.
     function summary(out, pain) {
       const c = out.metrics.completion;
       const msg = c >= 0.95 ? 'You completed your full plan.' : c >= 0.7 ? 'You completed most of your plan.' : 'You did part of your plan today. Every bit counts.';

@@ -39,6 +39,7 @@ function adherence(sessions, frequencyPerWeek, now = Date.now()) {
   return Math.min(1, recent / (frequencyPerWeek * 2));
 }
 
+// Consecutive weeks (back from this one) that met the prescribed number of sessions.
 function streakWeeks(sessions, frequencyPerWeek, now = Date.now()) {
   if (!frequencyPerWeek) return 0;
   let streak = 0;
@@ -56,6 +57,7 @@ function streakWeeks(sessions, frequencyPerWeek, now = Date.now()) {
   return streak;
 }
 
+// An exercise's dose multiplied by factor: more reps up to 15, then another set; minutes rounded.
 function scaleItem(item, factor) {
   const up = factor > 1;
   let { sets, target } = item;
@@ -177,6 +179,7 @@ function risk({ participant, dosage, sessions, now = Date.now() }) {
   if (!dosage || participant.status === 'waitlist' || participant.status === 'discharged') return null;
   const drivers = [];
   let score = 0;
+  // Adds points to the drop-off risk score and records the reason.
   const add = (points, text) => {
     if (points <= 0) return;
     score += points;

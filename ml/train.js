@@ -25,8 +25,10 @@ const stills = require('./stills');
 const IDLE = motion.IDLE;
 const CLASSES = [...Object.keys(poses.EXERCISES), IDLE];
 
+// Seeded random numbers, so training is repeatable.
 function rng(seed) {
   let a = seed >>> 0;
+  // The next random number, 0..1.
   const next = () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -38,6 +40,7 @@ function rng(seed) {
   return { next, uni, gauss, pick: (xs) => xs[Math.floor(next() * xs.length)] };
 }
 
+// Turns a skeleton (as if the camera stood somewhere else).
 function rotate(p, yaw, pitch) {
   const [x, y, z] = p;
   const x1 = x * Math.cos(yaw) + z * Math.sin(yaw), z1 = -x * Math.sin(yaw) + z * Math.cos(yaw);
@@ -58,6 +61,7 @@ function idlePose(r, kind, t, phase) {
   return P;
 }
 
+// One synthetic training window of an exercise, with random speed, depth and camera angle.
 function sample(r, label) {
   const scale = () => 1 + 0.07 * r.gauss();
   const B = poses.BODY;
@@ -102,6 +106,7 @@ function sample(r, label) {
   return motion.windowFeatures(frames, times);
 }
 
+// A training set: synthetic, recorded and photo windows for every exercise and for idle.
 function dataset(seed, perClass) {
   const r = rng(seed);
   const X = [], Y = [];
@@ -163,6 +168,7 @@ function train(X, Y, { hidden = 64, epochs = 60, lr = 0.004, batch = 64, seed = 
       }
       step++;
       const b1c = 1 - 0.9 ** step, b2c = 1 - 0.999 ** step;
+      // One Adam optimiser step for a weight array.
       const upd = (p, g, m, v, decay) => {
         for (let i = 0; i < p.length; i++) {
           const gi = g[i] / B.length + (decay ? l2 * p[i] : 0);
@@ -182,6 +188,7 @@ function train(X, Y, { hidden = 64, epochs = 60, lr = 0.004, batch = 64, seed = 
   return { classes: CLASSES, features: motion.CHANNELS.flatMap((c) => motion.STATS.map((s) => `${c}.${s}`)), mean: round(mean), std: round(std), W1: round(P.W1), b1: round(P.b1), W2: round(P.W2), b2: round(P.b2) };
 }
 
+// Accuracy of the model on a set of windows.
 function evaluate(model, X, Y) {
   const conf = CLASSES.map(() => CLASSES.map(() => 0));
   let ok = 0;
@@ -204,6 +211,7 @@ function stillTest(test) {
   return { X, Y };
 }
 
+// Trains the exercise model, reports accuracy on held-out data, and saves it to web/model.
 function main() {
   const t = Date.now();
   const syn = dataset(198, 500);

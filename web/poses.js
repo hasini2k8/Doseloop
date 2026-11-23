@@ -95,6 +95,7 @@
     },
   };
   const CONTINUOUS = new Set(['Treadmill walk', 'Recumbent bike']);
+  // Standing still, breathing gently (the figure between exercises).
   const idle = (_p, t) => {
     const P = standing();
     P.pelvis = [0, STAND + 0.004 * Math.sin(t * 1.6), 0];

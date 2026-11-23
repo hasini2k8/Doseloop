@@ -9,6 +9,7 @@ const { createApp } = require('../server/server');
 
 let handle = null;
 
+// Rebuilds the original /api/... URL from the __path query parameter vercel.json adds.
 function originalUrl(url) {
   const u = new URL(url, 'http://localhost');
   const rest = u.searchParams.get('__path');

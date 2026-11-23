@@ -100,6 +100,7 @@ struct Projector {
 
   Projector() { clear(); }
 
+  // Forget what has been learned (a different wearer).
   void clear() {
     memset(&m, 0, sizeof(m));
     m.version = VERSION;

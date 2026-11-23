@@ -9,6 +9,7 @@
 
 const MODEL = 'claude-opus-5-5';
 
+// Loads the Anthropic SDK if it is installed (it is optional); null otherwise.
 function loadSdk() {
   try {
     const m = require('@anthropic-ai/sdk');
@@ -62,6 +63,7 @@ const REFERRAL_SCHEMA = {
 // ---------- built-in versions ----------
 
 function localReferral(text) {
+  // First capture of a pattern in the referral text, trimmed, or "" if absent.
   const grab = (re) => {
     const m = re.exec(text);
     return m ? m[1].trim().replace(/\s+/g, ' ') : '';
@@ -91,6 +93,7 @@ function localReferral(text) {
 
 const pctText = (v) => `${Math.round(v * 100)}%`;
 
+// Built-in clinical note for a participant row, used when Claude is not available.
 function localNote(r) {
   const s = r.recent_sessions;
   const last = s[0];
@@ -121,6 +124,7 @@ function localNote(r) {
 
 const RED_FLAGS = /chest (pain|tight)|can'?t breathe|short(ness)? of breath|faint|passed out|dizz|black(ed)? out|numb|slurr|trouble speaking|fell|fall/i;
 
+// Built-in coach reply from the participant's own numbers, used when Claude is not available.
 function localCoach(ctx, question) {
   if (question) {
     if (RED_FLAGS.test(question)) return 'Please stop exercising now and rest. If this is chest pain, trouble breathing, fainting, sudden weakness or trouble speaking, call 911 or your doctor right away. Your kinesiologist will see this message.';
@@ -143,6 +147,7 @@ function localCoach(ctx, question) {
   return bits.join(' ');
 }
 
+// Built-in roster answer (risk, pain, progress...) from keywords, used when Claude is not available.
 function localAsk(question, rows) {
   const names = (list) => (list.length ? list.map((r) => `[${r.code}]`).join(', ') : 'nobody');
   const has = (kind) => rows.filter((r) => r.flags.some((f) => f.kind === kind));
@@ -168,6 +173,7 @@ function createAi(opts = {}) {
   const client = Anthropic && hasCreds && !opts.disabled ? new Anthropic({ ...(opts.apiKey && { apiKey: opts.apiKey }), ...(opts.baseURL && { baseURL: opts.baseURL }), timeout: 60_000, maxRetries: 1 }) : null;
   let lastError = null;
 
+  // One request to Claude (structured output when a schema is given); throws on any API error.
   async function call({ system, messages, effort = 'low', schema }) {
     // Server-side refusal fallback is on: if the model declines, the API reruns the
     // request on a fallback model within the same call.
@@ -191,6 +197,7 @@ function createAi(opts = {}) {
     return text;
   }
 
+  // A short, readable reason for an API error, shown when falling back to the built-in answers.
   function describe(e) {
     if (!Anthropic) return e.message;
     if (e instanceof Anthropic.AuthenticationError) return 'Claude rejected the API key.';

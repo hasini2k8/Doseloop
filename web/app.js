@@ -9,6 +9,7 @@ const DL = (() => {
   const pct = (v) => (v == null ? '–' : `${Math.round(v * 100)}%`);
   const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
   const fmtDateTime = (iso) => new Date(iso).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  // "3 min ago", "2 h ago", "yesterday"... for a timestamp.
   function ago(iso) {
     const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
     if (m < 1) return 'just now';
@@ -19,6 +20,7 @@ const DL = (() => {
   }
   const amount = (it) => (it.unit === 'min' ? `${it.sets > 1 ? `${it.sets} × ` : ''}${it.target} min` : `${it.sets} × ${it.target} reps`);
 
+  // Calls the DoseLoop API; throws with the server's error message on failure.
   async function api(method, url, body) {
     let res;
     try {
@@ -32,6 +34,7 @@ const DL = (() => {
   }
 
   let toastTimer;
+  // Shows a short message at the bottom of the screen for a few seconds.
   function toast(msg, isError) {
     const t = document.getElementById('toast');
     t.textContent = msg;
@@ -119,10 +122,12 @@ const DL = (() => {
       const t0 = performance.now();
       const dur = 700;
       let done = false;
+      // Ends the count-up animation on the exact number.
       const finish = () => {
         done = true;
         el.textContent = final;
       };
+      // One frame of the count-up animation (eased).
       const step = (t) => {
         if (done) return;
         const k = Math.min(1, (t - t0) / dur);
@@ -135,6 +140,7 @@ const DL = (() => {
     });
   }
 
+  // A short burst of confetti (skipped when the person prefers reduced motion).
   function confetti() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = document.createElement('div');
@@ -160,6 +166,7 @@ const DL = (() => {
 
   // SVG line chart. series: [{label, color (CSS colour), values:[number|null]}]; the first series gets an area fill.
   let chartId = 0;
+  // An SVG line chart of one or more series over sessions, with an optional reference line.
   function lineChart({ series, labels, yMax, ref, markers = [], unit = '' }) {
     const W = 560, H = 200, L = 36, R = 12, T = 14, B = 26;
     const n = labels.length;
@@ -332,6 +339,7 @@ const DL = (() => {
   ];
   const NAV = NAV_GROUPS.flatMap(([, items]) => items);
 
+  // Draws the page for the current address (#/...), tidying up the previous page first.
   async function renderNow() {
     if (cleanup) {
       cleanup();
@@ -400,6 +408,7 @@ const DL = (() => {
     const list = document.getElementById('pal-list');
     let items = [], shown = [], sel = 0;
 
+    // Search items: the clinic pages plus every participant (pages only if offline).
     async function load() {
       const pages = NAV.map(([h, t, ic, , what]) => ({ href: h, title: t, sub: what, icon: ic, kind: 'Page' }));
       pages.push({ href: '#/home', title: 'Participant view', sub: 'What participants see at home', icon: 'home', kind: 'Page' });
@@ -419,8 +428,10 @@ const DL = (() => {
       items = [...pages, ...people];
     }
 
+    // Redraws the search results for what has been typed, best matches first.
     function draw() {
       const term = q.value.trim().toLowerCase();
+      // How well an item matches the search: name start > word start > anywhere > none.
       const score = (it) => {
         const t = it.title.toLowerCase();
         if (!term) return it.kind === 'Page' ? 2 : 1;
@@ -440,6 +451,7 @@ const DL = (() => {
       q.setAttribute('aria-activedescendant', shown.length ? `pal-${sel}` : '');
     }
 
+    // Opens the chosen search result and closes the search box.
     function go(i) {
       const it = shown[i];
       if (!it) return;
@@ -447,6 +459,7 @@ const DL = (() => {
       location.hash = it.href;
     }
 
+    // Opens the search box with an empty query and loads the participants.
     async function open() {
       if (dlg.open) return;
       q.value = '';
@@ -490,6 +503,7 @@ const DL = (() => {
 
   // Text size for the participant side: normal, large, extra large; remembered per device.
   const SIZES = ['m', 'l', 'xl'];
+  // Sets the text size (normal, large, extra large) and remembers it on this device.
   function setTextSize(size) {
     document.documentElement.dataset.text = size;
     try {
@@ -555,6 +569,7 @@ const DL = (() => {
     window.addEventListener('appinstalled', () => (btn.hidden = true));
   }
 
+  // Starts the app: text size, install button, search, and the first page.
   function start() {
     let saved = 'm';
     try {

@@ -30,6 +30,7 @@ const QUERIES = {
 const FREE = /^(public domain|pd|cc0|cc by(-sa)? [0-9.]+|cc by(-sa)?)/i;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// One Wikimedia Commons API request, waiting and retrying when rate-limited.
 async function api(params) {
   const url = `https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ format: 'json', ...params })}`;
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -44,6 +45,7 @@ async function api(params) {
 const strip = (html) => String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 const slug = (s) => s.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase();
 
+// Downloads exercise photos for each exercise (photos stay local; only angles are kept).
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const manifestFile = path.join(OUT, 'manifest.json');

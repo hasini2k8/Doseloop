@@ -45,6 +45,7 @@ struct PulseDetector {
   float ratioHist[5] = {0};
   int nRatio = 0;
 
+  // Forget everything (the finger was removed or the sensor restarted).
   void reset() {
     bpm = spo2 = 0;
     finger = contact = moving = faint = false;

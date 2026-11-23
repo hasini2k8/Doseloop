@@ -1,4 +1,7 @@
 'use strict';
+// Tests for the dose engine and the API: session metrics, progress/regress recommendations,
+// the demo roster, input validation, database upgrades, CSV export, the live class, and the
+// wearable over Wi-Fi.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { open, seed, displayName } = require('../server/db');

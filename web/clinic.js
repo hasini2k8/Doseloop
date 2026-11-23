@@ -4,6 +4,7 @@
   const { views, esc, pct, fmtDate, fmtDateTime, amount, api, toast, act, icon, avatar, ring, spark, flagChips, lineChart, feedCard, aiBadge } = DL;
 
   const PROGRAM = { general: 'General', cancer: 'Cancer', stroke: 'Stroke', graduate: 'Graduate' };
+  // The staff member's name remembered on this device, for the audit trail.
   const staffName = () => {
     try {
       return localStorage.getItem('doseloop.staff') || '';
@@ -11,6 +12,7 @@
       return '';
     }
   };
+  // Remembers the staff member's name on this device.
   const rememberStaff = (v) => {
     try {
       localStorage.setItem('doseloop.staff', v);
@@ -20,6 +22,7 @@
   };
 
   const level = (v) => (v == null ? '' : v < 0.5 ? 'alert' : v < 0.8 ? 'warn' : '');
+  // A small coloured bar and percentage (adherence), or a dash when unknown.
   const bar = (v) => {
     if (v == null) return '<span class="muted">–</span>';
     return `<div class="row" style="gap:8px;flex-wrap:nowrap"><div class="bar ${level(v)}" style="flex:1"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div><span class="num small" style="width:2.6em;text-align:right">${pct(v)}</span></div>`;
@@ -111,6 +114,7 @@ Patient is unable to attend in person (no transport). Requests home-based exerci
       };
     });
 
+    // Redraws the roster table for the current search and filters.
     const draw = () => {
       const q = el.querySelector('#f-search').value.trim().toLowerCase();
       const pr = el.querySelector('#f-program').value;
@@ -328,6 +332,7 @@ Patient is unable to attend in person (no transport). Requests home-based exerci
     // Watch + camera settings: thresholds, counting policy, and each exercise's calibration.
     const fusionForm = el.querySelector('#fusion');
     if (fusionForm) {
+      // Saves the participant's watch + camera settings and refreshes the page.
       const saveFusion = async (settings, msg) => {
         await api('PUT', `/api/participants/${id}/fusion`, { settings, actor: staffName() || 'Staff' });
         toast(msg);
@@ -378,6 +383,7 @@ Patient is unable to attend in person (no transport). Requests home-based exerci
         <button type="button" class="ghost danger e-del" aria-label="Remove exercise">Remove</button>
       </div>`;
 
+    // Opens the dose editor pre-filled with these exercises; saving creates a new version.
     function openEditor(items, note) {
       const base = o.active || { frequency_per_week: 2, target_rpe: 4 };
       const box = el.querySelector('#editor');
@@ -429,6 +435,7 @@ Patient is unable to attend in person (no transport). Requests home-based exerci
     const figCanvas = el.querySelector('#dfig');
     if (figCanvas) {
       fig = DL.figure(figCanvas, { mode: 'loop' });
+      // Shows the selected exercise on the 3D figure, with where the sensor is worn.
       const show = (row) => {
         el.querySelectorAll('tr.ex-row').forEach((r) => r.classList.toggle('on', r === row));
         fig.set(row.dataset.ex, row.dataset.site);
@@ -450,6 +457,7 @@ Patient is unable to attend in person (no transport). Requests home-based exerci
     const cfg = F.settings(p.fusion);
     const saved = (p.fusion && p.fusion.exercises) || {};
     const exs = active.items.filter((i) => i.unit === 'reps');
+    // One exercise's row in the watch + camera settings table.
     const row = (i) => {
       const e = saved[i.name] || {};
       const def = F.defaultPrimary(i.name);
@@ -530,6 +538,7 @@ Patient is unable to attend in person (no transport). Requests home-based exerci
     const shown = new Map();
     let lastBoard = [];
 
+    // Redraws the live class board: tiles sorted by who needs attention first.
     function draw(data) {
       for (const e of lastBoard) shown.set(e.participant_id, e);
       lastBoard = data.board;

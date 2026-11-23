@@ -11,6 +11,7 @@
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const len = (a) => Math.hypot(a[0], a[1], a[2]) || 1e-9;
+  // The vector scaled to length 1.
   const unit = (a) => {
     const l = len(a);
     return [a[0] / l, a[1] / l, a[2] / l];
@@ -89,6 +90,7 @@
   // Left/right pairs are ordered by which side moved more, so an exercise done with either
   // leg or arm looks the same to the model.
   const STATS = ['mean', 'min', 'max', 'speed', 'deliberate'];
+  // The model's inputs for a window of frames: per joint angle, its average, range and speed.
   function windowFeatures(frames, times) {
     const n = frames.length, C = CHANNELS.length;
     const dur = Math.max(0.2, (times[n - 1] - times[0]) / 1000);
@@ -481,6 +483,7 @@
       const h = this.leanHist;
       if (trunkSeen) h.push([t, m.fwdLean, m.sideLean]);
       while (h.length && t - h[0][0] > LEAN_MS) h.shift();
+      // The 10th percentile of one lean measure over the recent history.
       const q = (k) => {
         const xs = h.map((x) => x[k]).sort((a, b) => a - b);
         return xs[Math.floor(xs.length * 0.1)];

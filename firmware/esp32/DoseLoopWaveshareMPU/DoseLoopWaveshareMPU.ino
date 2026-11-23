@@ -192,6 +192,7 @@ struct RepDetector {
   bool moving = false;
   uint32_t t_rest_ms = 0;
 
+  // Start a new set with this configuration (forgets the last set).
   void reset(const RepConfig &c) {
     *this = RepDetector();
     cfg = c;
@@ -302,6 +303,7 @@ struct PulseDetector {
   float ratioHist[5] = {0};
   int nRatio = 0;
 
+  // Forget everything (the finger was removed or the sensor restarted).
   void reset() {
     bpm = spo2 = 0;
     finger = contact = moving = faint = false;
@@ -504,6 +506,7 @@ bool oxOk = false, finger = false;
 int hr = 0, spo2 = 0;  // 0 = no reading yet
 int hrMax = 130;       // the app sends the participant's limit in CFG
 
+// Send one protocol line to the app over USB.
 void send(const char *line) {
   Serial.print(line);
   Serial.print('\n');
@@ -521,6 +524,7 @@ void send(const char *line) {
 // (This board has no buzzer or spare LED, so feedback is on the screen only.)
 void flash(uint8_t, uint8_t, uint8_t, uint32_t) {}
 
+// Write one MPU6050 register.
 void mpuWrite(uint8_t reg, uint8_t val) {
   Wire.beginTransmission(MPU);
   Wire.write(reg);
@@ -528,6 +532,7 @@ void mpuWrite(uint8_t reg, uint8_t val) {
   Wire.endTransmission();
 }
 
+// Wake the MPU6050 and set its filter and range; false if it does not answer.
 bool mpuInit() {
   Wire.beginTransmission(MPU);
   if (Wire.endTransmission() != 0) return false;
@@ -537,6 +542,7 @@ bool mpuInit() {
   return true;
 }
 
+// Read the acceleration in g; false if the read failed.
 bool mpuRead(float &ax, float &ay, float &az) {
   Wire.beginTransmission(MPU);
   Wire.write(0x3B);
@@ -562,6 +568,7 @@ bool rawStream = false;  // RAW,1 over USB: print every pulse-sensor reading (fo
 
 bool oxReg(uint8_t reg, uint8_t &val);
 
+// Start (or restart) the MAX30102 pulse sensor with the wrist settings.
 void oxSetup() {
   oxLastSample = millis();
   if (!(oxOk = ox.begin(Wire, I2C_SPEED_STANDARD))) return;
@@ -584,6 +591,7 @@ uint32_t oxLost = 0;
 double oxPeriod = 10.0, oxTf = 0;
 uint32_t oxCalStart = 0, oxCalCount = 0;
 
+// Read one MAX30102 register; false if the sensor did not answer.
 bool oxReg(uint8_t reg, uint8_t &val) {
   Wire.beginTransmission(OX_ADDR);
   Wire.write(reg);
@@ -593,6 +601,7 @@ bool oxReg(uint8_t reg, uint8_t &val) {
   return true;
 }
 
+// One pulse-sensor reading: timed at the measured rate and fed to the pulse detector.
 void oxSample(uint32_t red, uint32_t ir) {
   lastIr = ir;
   lastRed = red;
@@ -612,6 +621,7 @@ void oxSample(uint32_t red, uint32_t ir) {
   }
 }
 
+// Read every new pulse-sensor reading; restart the sensor if readings stop.
 void oxPoll() {
   if (!oxOk) return;
   // 100 readings a second are expected. None for a second means the connection dropped
@@ -659,6 +669,7 @@ void oxPoll() {
   spo2 = pulse.spo2;
 }
 
+// Start a set (from the app or the BOOT button).
 void setStart() {
   rd.reset(cfg);
   bodyMode = body::usesBody(exercise);
@@ -671,6 +682,7 @@ void setStart() {
   flash(0, 0, 60, 120);  // blue: set started
 }
 
+// End the set and report its reps and partial reps.
 void setStop() {
   char buf[40];
   setActive = false;
@@ -713,6 +725,7 @@ void looseName(const char *in, char *out, size_t n) {
   out[o] = 0;
 }
 
+// List the 2.4 GHz networks in range (numbered, for picking one).
 void wifiScan() {
   wifiPaused = true;
   vTaskDelay(pdMS_TO_TICKS(400));  // let the Wi-Fi task stand aside
@@ -738,6 +751,7 @@ void wifiScan() {
   if (!scanCount) send("  No networks found. Turn the hotspot on (iPhone: Maximize Compatibility on) and type WIFI again.");
 }
 
+// Report the saved network and the connection (never the password).
 void wifiStatus() {
   char m[140];
   if (!haveWifi()) {
@@ -751,6 +765,7 @@ void wifiStatus() {
   send(m);
 }
 
+// Save a network on the board and connect to it.
 void wifiSave(const char *name, const char *pass) {
   prefs.putString("ssid", name);
   prefs.putString("pass", pass);
@@ -766,12 +781,14 @@ void wifiSave(const char *name, const char *pass) {
   wifiPaused = false;
 }
 
+// Leave Wi-Fi setup with a message.
 void wifiSetupEnd(const char *msg) {
   wfStep = WF_IDLE;
   wifiPaused = false;
   if (msg) send(msg);
 }
 
+// Cancel Wi-Fi setup after a minute without an answer.
 void wifiSetupTimeout(uint32_t now) {
   if (wfStep != WF_IDLE && now - wfSince > 60000) wifiSetupEnd("Wi-Fi setup timed out; nothing changed. Type WIFI to start again.");
 }
@@ -876,6 +893,7 @@ void hrModelReport() {
   send("HRMODEL? * = default (fewer than 3 real readings yet)");
 }
 
+// Handle one command line from the app or the Serial Monitor.
 void handleLine(const char *line) {
   unsigned rom, tempo, reps, hrLimit;
   if (wifiCommand(line)) return;
@@ -984,6 +1002,7 @@ void textC(const char *s, int cx, int y, const GFXfont *f, int size, uint16_t co
   gfx->setFont((const GFXfont *)nullptr);
   gfx->setTextSize(1);
 }
+// Text starting at x, baseline y.
 void textL(const char *s, int x, int y, const GFXfont *f, uint16_t color) {
   gfx->setFont(f);
   gfx->setTextSize(1);
@@ -992,6 +1011,7 @@ void textL(const char *s, int x, int y, const GFXfont *f, uint16_t color) {
   gfx->print(s);
   gfx->setFont((const GFXfont *)nullptr);
 }
+// Text ending at xr, baseline y (right-aligned).
 void textR(const char *s, int xr, int y, const GFXfont *f, uint16_t color) {
   int16_t x1;
   int w = textW(s, f, 1, &x1);
@@ -1106,6 +1126,7 @@ bool simReading(int &bpm, int &o2) {
   return true;
 }
 
+// The "Measure pulse" screen: heart rate, live waveform, signal strength and oxygen.
 void drawPulse() {
   char buf[48];
   gfx->fillScreen(BG);
@@ -1288,6 +1309,7 @@ void drawWorkout() {
 #define TP_ADDR 0x63
 bool touchOk = false;
 
+// Reset the touch controller and check it answers.
 void touchInit() {
   Wire1.begin(TP_SDA, TP_SCL, 400000);
   pinMode(TP_RST, OUTPUT);
@@ -1392,6 +1414,7 @@ void linkReply(const char *r, char *cs, size_t csSize, int &cack, bool &fast) {
   }
 }
 
+// Wi-Fi, on the other processor core: connect, send readings, keep the session link.
 void wifiTask(void *) {
   bool started = false;
   uint32_t lastTry = 0;
@@ -1568,6 +1591,7 @@ void queueReading(uint32_t now) {
   portEXIT_CRITICAL(&wifiMux);
 }
 
+// Start everything: pins, screen, sensors, touch, saved Wi-Fi.
 void setup() {
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   pinMode(LCD_BL, OUTPUT);
@@ -1646,6 +1670,7 @@ void setup() {
   drawScreen();
 }
 
+// The main loop: commands, button, touch, sensors, reps, screen.
 void loop() {
   static char rx[128];
   static uint8_t rxLen = 0;

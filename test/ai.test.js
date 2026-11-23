@@ -1,4 +1,6 @@
 'use strict';
+// Tests for the AI features (server/ai.js): drop-off risk, and that every AI answer falls back
+// to the built-in version, saying why, when Claude is unavailable or fails.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');

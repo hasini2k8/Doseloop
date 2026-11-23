@@ -64,6 +64,7 @@
   const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
   let excelLoading = null;
+  // Loads the Excel library (ExcelJS) the first time an export is made.
   function loadExcel() {
     if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
     if (!excelLoading) {
@@ -319,11 +320,13 @@
       wb.created = new Date();
       const CH = DLMotion.CHANNELS;
       const bold = { bold: true };
+      // A bold title row on a sheet.
       const title = (ws, text) => {
         const r = ws.addRow([text]);
         r.font = { bold: true, size: 13, color: { argb: 'FF0F6B5A' } };
         return r;
       };
+      // A bold, shaded column header row on a sheet.
       const header = (ws, cols) => {
         const r = ws.addRow(cols);
         r.font = bold;
@@ -373,6 +376,7 @@
       }
 
       const used = new Set(['summary', 'coach log']);
+      // A valid, unique Excel sheet name (31 characters, no special characters).
       const sheetName = (name) => {
         let base = name.replace(/[[\]:*?/\\]/g, '-').slice(0, 31) || 'Exercise';
         let n = base, k = 2;

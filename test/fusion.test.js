@@ -1,4 +1,7 @@
 'use strict';
+// Tests for counting with the watch and the camera together (web/fusion.js): which sensor leads
+// for each exercise, pairing reps from both, calibration, filling in blind spots, fatigue, and
+// validating saved settings.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const F = require('../web/fusion.js');

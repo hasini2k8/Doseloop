@@ -1,4 +1,8 @@
 'use strict';
+// DoseLoop server: the HTTP API (participants, doses, sessions, assessments, AI, the wearable
+// over Wi-Fi), the Live class stream, and the web app's files. No framework: Node's own http
+// module and SQLite (server/db.js). The dose logic lives in server/engine.js, the AI in
+// server/ai.js. Run with `npm start` (http://localhost:4198); api/index.js runs the same app on Vercel.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -18,20 +22,24 @@ class HttpError extends Error {
 }
 const bad = (msg) => new HttpError(400, msg);
 
+// A required whole number within lo..hi, or a 400 error naming the field.
 function int(v, name, lo, hi) {
   const n = Number(v);
   if (!Number.isInteger(n) || n < lo || n > hi) throw bad(`${name} must be a whole number from ${lo} to ${hi}`);
   return n;
 }
+// An optional whole number within lo..hi (null when missing).
 function optInt(v, name, lo, hi) {
   return v == null || v === '' ? null : int(v, name, lo, hi);
 }
+// An optional number within lo..hi (null when missing).
 function optNum(v, name, lo, hi) {
   if (v == null || v === '') return null;
   const n = Number(v);
   if (!Number.isFinite(n) || n < lo || n > hi) throw bad(`${name} must be a number from ${lo} to ${hi}`);
   return n;
 }
+// Trimmed text up to max characters (required ones must not be empty).
 function text(v, name, max, required) {
   const s = v == null ? '' : String(v).trim();
   if (required && !s) throw bad(`${name} is required`);
@@ -70,11 +78,13 @@ function fusionSummary(v) {
   out.fade_camera = optInt(v.fade_camera, 'Fusion camera range change', -100, 100);
   return JSON.stringify(out);
 }
+// A value that must be one of the listed options.
 function oneOf(v, name, options) {
   if (!options.includes(v)) throw bad(`${name} must be one of: ${options.join(', ')}`);
   return v;
 }
 
+// Builds the HTTP server: API routes, the live class stream and the web app files.
 function createApp(db, ai = createAi()) {
   const nowIso = () => new Date().toISOString();
   const audit = (actor, action, pid, detail) =>
@@ -88,6 +98,7 @@ function createApp(db, ai = createAi()) {
     return p;
   }
 
+  // The exercises of one dose version, with their names and units.
   function dosageItems(dosageId) {
     return db
       .prepare(
@@ -97,6 +108,7 @@ function createApp(db, ai = createAi()) {
       .all(dosageId);
   }
 
+  // Every dose version a participant has had, newest first, each with its exercises.
   function dosages(pid) {
     const rows = db.prepare('SELECT * FROM dosages WHERE participant_id = ? ORDER BY version DESC').all(pid);
     for (const d of rows) d.items = dosageItems(d.id);
@@ -130,6 +142,7 @@ function createApp(db, ai = createAi()) {
     return rows;
   }
 
+  // Everything the clinic needs about one participant: dose, sessions, metrics, flags, suggestion.
   function overview(p) {
     const ds = dosages(p.id);
     const active = ds.find((d) => d.active) || null;
@@ -149,6 +162,7 @@ function createApp(db, ai = createAi()) {
     };
   }
 
+  // One participant's line on the roster: adherence, risk, flags and the suggested next step.
   function rosterRow(p) {
     const o = overview(p);
     const last = o.sessions[0] || null;
@@ -173,6 +187,7 @@ function createApp(db, ai = createAi()) {
   const streams = new Set();
   let sim = null;
 
+  // Warnings for a live class tile: heart rate too high, past the dose, idle, form.
   function liveFlags(e, now) {
     const f = [];
     if (e.hr_max && e.hr && e.hr > e.hr_max) f.push({ kind: 'hr', level: 'alert', text: `HR ${e.hr} over ${e.hr_max}` });
@@ -184,12 +199,14 @@ function createApp(db, ai = createAi()) {
     return f;
   }
 
+  // The live class board: everyone exercising now, with their flags.
   function board() {
     const now = Date.now();
     for (const [id, e] of live) if (now - e.updated > 10 * 60000) live.delete(id);
     return [...live.values()].map((e) => ({ ...e, flags: liveFlags(e, now), idle_s: Math.round((now - e.updated) / 1000) })).sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  // Sends the current board to every open Live class page (server-sent events).
   function broadcast() {
     if (!streams.size) return;
     const msg = `data: ${JSON.stringify({ board: board(), sim: !!sim })}\n\n`;
@@ -198,6 +215,7 @@ function createApp(db, ai = createAi()) {
   const heartbeat = setInterval(broadcast, 5000);
   heartbeat.unref();
 
+  // Starts the demo class: a few participants exercising with simulated reps and heart rates.
   function simStart() {
     simStop();
     const people = db.prepare("SELECT * FROM participants WHERE mode = 'clinic' AND status = 'active'").all();
@@ -255,6 +273,7 @@ function createApp(db, ai = createAi()) {
     sim = { timer, ids: actors.map((a) => a.p.id) };
   }
 
+  // Stops the demo class and removes its tiles from the board.
   function simStop() {
     if (!sim) return;
     clearInterval(sim.timer);
@@ -409,6 +428,7 @@ function createApp(db, ai = createAi()) {
     return { id: Number(r.lastInsertRowid), dosage_id: active.id };
   });
 
+  // A session that is still in progress, or a 400 error if it is finished or missing.
   function openSession(id) {
     const s = db.prepare('SELECT * FROM sessions WHERE id = ?').get(id);
     if (!s) throw new HttpError(404, 'Session not found');
@@ -599,6 +619,7 @@ function createApp(db, ai = createAi()) {
   // the app's "Wearable" option over USB. If DEVICE_KEY is set, devices must send it as "key".
   const devices = new Map();
   const DEVICE_HISTORY = 300;
+  // A number clamped to lo..hi, or null when missing or not a number.
   const num = (v, lo, hi) => {
     const n = Number(v);
     return v === null || v === undefined || v === '' || !Number.isFinite(n) ? null : Math.min(hi, Math.max(lo, n));
@@ -619,6 +640,7 @@ function createApp(db, ai = createAi()) {
   const LINE_OK = /^(REP|PART|SET|MODE|WARN),[\x20-\x7e]{0,120}$/;
   const CMD_OK = /^(EX,[\x20-\x7e]{1,39}|CFG,\d{1,3},\d{1,5},\d{1,3},\d{1,3}|START|STOP|MOTION,[01])$/;
   const ACC_OK = /^[-0-9.,;]{0,4000}$/;
+  // The Wi-Fi link state of a watch (its numbered lines, motion and pending commands).
   function linkState(d) {
     if (!d.link) d.link = { boot: null, lines: new Map(), acc: new Map(), cs: null, cmds: [] };
     return d.link;
@@ -754,6 +776,7 @@ function createApp(db, ai = createAi()) {
     return { sim: false };
   });
 
+  // A participant's full record as CSV: one row per set, with the session it belongs to.
   function csv(pid) {
     const p = getParticipant(pid);
     const o = overview(p);
@@ -807,6 +830,7 @@ function createApp(db, ai = createAi()) {
     });
   }
 
+  // Serves a file from web/ (refusing anything outside that folder).
   function serveStatic(pathname, res) {
     const rel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname.slice(1));
     const file = path.resolve(WEB_DIR, rel);
@@ -816,6 +840,7 @@ function createApp(db, ai = createAi()) {
     fs.createReadStream(file).pipe(res);
   }
 
+  // Handles one HTTP request: live stream, CSV export, API routes, then static files.
   async function handle(req, res) {
     const { pathname } = new URL(req.url, 'http://localhost');
     try {

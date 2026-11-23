@@ -19,6 +19,7 @@
   const MODEL_KEY = 'doseloop.poseModel';
   const SLOW_MS = 55; // average detection time above which "full" is too slow here
   const REMEMBER_MS = 3 * 86400000;
+  // The pose model to use: "lite" if it was chosen for speed recently, otherwise "full".
   const preferredModel = () => {
     try {
       const [k, at] = String(localStorage.getItem(MODEL_KEY) || '').split(':');
@@ -32,6 +33,7 @@
   // the new model loading.
   const CHOICE_KEY = 'doseloop.vision.model';
   const KINDS = ['heavy', 'full', 'lite', 'movenet'];
+  // Which pose model the person chose (auto, heavy, full, lite, movenet), remembered.
   let modelChoice = (() => {
     try {
       const c = localStorage.getItem(CHOICE_KEY);
@@ -40,6 +42,7 @@
       return 'auto';
     }
   })();
+  // Chooses the pose model (remembered on this device).
   function setModel(c) {
     c = String(c);
     if (c !== 'auto' && !KINDS.includes(c)) throw new Error('Model must be auto, heavy, full, lite or movenet');
@@ -70,6 +73,7 @@
   // picks the gamma that brings the frame's average brightness to about 45%, eased over
   // a few frames so it does not flicker.
   const GAMMA_KEY = 'doseloop.vision.gamma';
+  // Brightening for dark rooms: off, auto, or a fixed gamma, remembered.
   let gammaMode = (() => {
     try {
       return localStorage.getItem(GAMMA_KEY) || 'off';
@@ -77,6 +81,7 @@
       return 'off';
     }
   })();
+  // Sets the brightening for dark rooms (remembered on this device).
   function setGamma(m) {
     m = String(m);
     if (!(m === 'off' || m === 'auto' || (Number(m) >= 0.3 && Number(m) <= 4))) throw new Error('Gamma must be off, auto, or a number from 0.3 to 4');
@@ -170,6 +175,7 @@
   probe.width = 32;
   probe.height = 24;
   const probeCtx = probe.getContext('2d', { willReadFrequently: true });
+  // Average brightness of the camera picture, 0..255 (from a tiny copy, so it is cheap).
   function brightness(video) {
     probeCtx.drawImage(video, 0, 0, 32, 24);
     const d = probeCtx.getImageData(0, 0, 32, 24).data;
@@ -213,6 +219,7 @@
   // MoveNet's confidence runs lower than MediaPipe's visibility: Google suggests 0.3 as its
   // "seen" threshold where this app uses 0.6, so scores are scaled to match (0.3 -> 0.6).
   const moveNetVis = (score) => Math.max(0, Math.min(1, (score || 0) * 2));
+  // Converts MoveNet's 17 points into MediaPipe's 33-point layout, so the rest works unchanged.
   function fromMoveNet(poses, src) {
     const p = poses && poses[0];
     if (!p || !p.keypoints || p.keypoints.length < 17) return { landmarks: [], worldLandmarks: [] };
@@ -229,6 +236,7 @@
     const world = img.map((q) => ({ x: (q.x * W - hx) * m, y: (q.y * H - hy) * m, z: 0, visibility: q.visibility }));
     return { landmarks: [img], worldLandmarks: [world] };
   }
+  // Loads TensorFlow.js and the MoveNet pose detector (an alternative to MediaPipe).
   async function loadMoveNet() {
     for (const src of TF_SCRIPTS) await loadScript(src); // in order: each needs the one before
     const tf = window.tf, pd = window.poseDetection;
@@ -239,6 +247,7 @@
     return { async: true, estimate: async (src, ts) => fromMoveNet(await det.estimatePoses(src, { flipHorizontal: false }, ts), src) };
   }
 
+  // Loads a pose model once and shares it (failed loads are retried next time).
   function loadLandmarker(kind = preferredModel()) {
     if (kind === 'movenet') {
       if (!landmarkers.movenet) {
@@ -248,6 +257,7 @@
       return landmarkers.movenet;
     }
     if (!landmarkers[kind]) {
+      // Downloads and starts the MediaPipe pose model, on the GPU when it can.
       const p = (async () => {
         const vision = await import(`${BASE}/vision_bundle.mjs`);
         const files = await vision.FilesetResolver.forVisionTasks(`${BASE}/wasm`);
@@ -323,6 +333,7 @@
 
   // highlight: landmarks with a form fault; they and their bones are drawn in red.
   const FAULT = '#ef4f4f';
+  // Draws the limb lines over the video (highlighted joints thicker, in amber).
   function drawSkeleton(ctx, lm, w, h, color, highlight = new Set()) {
     ctx.lineWidth = Math.max(3, w / 160);
     ctx.lineCap = 'round';
@@ -361,6 +372,7 @@
     const settings = (track && track.getSettings && track.getSettings()) || {};
     const mirrored = settings.facingMode ? settings.facingMode === 'user' : facing === 'user';
     let stopped = false;
+    // Stops the camera and the frame loop.
     const stop = () => {
       stopped = true;
       stream.getTracks().forEach((t) => t.stop());
@@ -389,12 +401,14 @@
       const failed = new Set(); // models that would not load in this camera run
       let pickedSeen = modelPicked;
       const smoother = new DLMotion.Smoother();
+      // Draws the skeleton and joint angles over the video, if shown.
       const draw = (img, smooth, w, h) => {
         if (!showOverlay) return;
         drawSkeleton(ctx, img, w, h, fullBody ? '#5fd1ae' : '#f2c14e', highlight);
         if (showAngles) drawAngles(ctx, img, smooth, w, h, mirrored);
       };
 
+      // Runs the pose model on each new video frame and reports the result.
       const tick = () => {
         if (stopped) return;
         if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
@@ -526,6 +540,7 @@
           }
       };
       tick();
+      // Shows or hides the limb lines over the video.
       const setOverlay = (on) => {
         showOverlay = !!on;
         if (!showOverlay) ctx.clearRect(0, 0, overlay.width, overlay.height);

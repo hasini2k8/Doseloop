@@ -1,3 +1,6 @@
+// DoseLoop core: rep detection from accelerometer tilt, heart rate from a pulse sensor, and the
+// app's command lines. Plain C with no hardware code, shared by the STM32 and ESP32 wearables
+// and unit-tested on a computer (firmware/test/test_core.c).
 #include "doseloop_core.h"
 
 #include <math.h>

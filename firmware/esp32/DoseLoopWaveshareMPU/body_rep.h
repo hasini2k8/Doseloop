@@ -69,6 +69,7 @@ struct Counter {
   uint32_t lobe_start = 0, last_rep_ms = 0, stood_at = 0;
   uint16_t count = 0, partials = 0;
 
+  // Start a new set: forget the last one and set the target rise and pace.
   void reset(float targetCm, uint32_t tempoMs) {
     *this = Counter();
     target_cm = targetCm;

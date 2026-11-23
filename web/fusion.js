@@ -118,6 +118,7 @@
   }
 
   const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  // The middle value (null for an empty list).
   const median = (xs) => {
     if (!xs.length) return null;
     const s = [...xs].sort((a, b) => a - b);
@@ -495,6 +496,7 @@
       reps: reps.length,
     };
   }
+  // A "take a rest" cue when reach or form has faded across the set, else null.
   function fatigue(reps, cfg) {
     const f = fade(reps, cfg);
     if (!f || !f.faded) return null;

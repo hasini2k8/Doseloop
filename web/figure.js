@@ -20,6 +20,7 @@
   // ---------- meshes ----------
   function sphereMesh(rows = 14, cols = 20) {
     const v = [];
+    // A point and its normal on the unit sphere, at row i and column j.
     const pt = (i, j) => {
       const th = (i / rows) * Math.PI, ph = (j / cols) * 2 * Math.PI;
       return [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)];
@@ -31,6 +32,7 @@
       }
     return new Float32Array(v);
   }
+  // A unit cylinder (for limbs), as triangles with normals.
   function cylinderMesh(seg = 20) {
     const v = [];
     for (let j = 0; j < seg; j++) {
@@ -50,14 +52,17 @@
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // The vector scaled to length 1.
   const norm = (a) => {
     const l = Math.hypot(a[0], a[1], a[2]) || 1;
     return [a[0] / l, a[1] / l, a[2] / l];
   };
+  // View matrix for a camera at eye looking at center.
   function lookAt(eye, center) {
     const z = norm(sub(eye, center)), x = norm(cross([0, 1, 0], z)), y = cross(z, x);
     return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
   }
+  // Multiplies two 4x4 matrices (column-major).
   function mul(a, b) {
     const o = new Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
@@ -89,6 +94,7 @@
   };
   const SENSOR_COLOR = [0.95, 0.42, 0.16];
 
+  // Creates the animated 3D figure on a canvas; returns controls (set the exercise, turn, pulse).
   function figure(canvas, opts = {}) {
     const gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
     const noop = { set() {}, mode() {}, pulse() {}, turn() {}, renderAt() {}, frame() {}, destroy() {}, ok: false };
@@ -96,6 +102,7 @@
       canvas.hidden = true;
       return noop;
     }
+    // Compiles one WebGL shader.
     const compile = (type, src) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, src);
@@ -113,6 +120,7 @@
     gl.useProgram(prog);
     const loc = { pos: gl.getAttribLocation(prog, 'aPos'), nor: gl.getAttribLocation(prog, 'aNor') };
     const uni = Object.fromEntries(['uVP', 'uM', 'uColor', 'uEye', 'uEmit', 'uAlpha'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+    // Uploads a mesh to the GPU; returns its buffer and vertex count.
     const mesh = (data) => {
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -126,6 +134,7 @@
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     let bound = null;
+    // Draws one mesh with a transform and colour (emit: glow, alpha: transparency).
     function draw(m, matrix, color, emit = 0, alpha = 1) {
       if (bound !== m) {
         gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
@@ -156,6 +165,7 @@
     let raf = 0, dead = false;
     const t0 = performance.now();
 
+    // How far into the movement the figure is at time t, 0..1 (looping, or one rep when pulsed).
     function progress(t) {
       if (mode === 'manual') {
         const k = (t - pulseAt) / pulseDur;
@@ -166,6 +176,7 @@
       return k < 0.75 ? amp * (0.5 - 0.5 * Math.cos((k / 0.75) * 2 * Math.PI)) : 0;
     }
 
+    // Draws one frame: the pose for this moment, the seat if needed, the sensor band and a shadow.
     function frame(now) {
       if (dead) return;
       const t = reduced ? 0.6 : (now - t0) / 1000;
@@ -232,16 +243,19 @@
       if (!reduced && !opts.still) raf = requestAnimationFrame(frame);
     }
 
+    // Starts turning the figure with a drag.
     const onDown = (e) => {
       dragging = { x: e.clientX, drag };
       canvas.setPointerCapture(e.pointerId);
       canvas.style.cursor = 'grabbing';
     };
+    // Turns the figure as the pointer moves.
     const onMove = (e) => {
       if (!dragging) return;
       drag = dragging.drag - (e.clientX - dragging.x) * 0.012;
       if (reduced) frame(performance.now());
     };
+    // Ends the drag.
     const onUp = () => {
       dragging = null;
       canvas.style.cursor = '';

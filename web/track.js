@@ -10,6 +10,7 @@
     const [o, model] = await Promise.all([api('GET', `/api/participants/${id}`), DL.camera.model()]);
     const p = o.participant;
     const plan = new Map((o.active ? o.active.items : []).map((i) => [i.name, i]));
+    // The prescribed reps (or minutes) for an exercise, if it is in the plan.
     const goal = (name) => {
       const it = plan.get(name);
       return it ? it.sets * it.target : null;
@@ -58,6 +59,7 @@
     // ---------- drawing ----------
     // The count drawn over the video, readable from across the room.
     const hud = camEl.querySelector('#hud');
+    // The count drawn over the video, readable from across the room.
     function drawHud(popped) {
       const cur = tracker.current;
       hud.hidden = !cur || !cam;
@@ -85,6 +87,7 @@
     // Created on first use (WebGL is not free on older phones) and only for exercises it knows.
     const mini = camEl.querySelector('#mini');
     let miniFig = null, miniEx = null;
+    // The small 3D figure doing the recognised exercise, bottom right of the camera.
     function drawMini(name) {
       const show = !!name && DL.figureExercises.includes(name);
       mini.hidden = !show;
@@ -96,6 +99,7 @@
       mini.querySelector('span').textContent = name;
     }
 
+    // The "Now" card: the exercise being done and its count.
     function drawNow(popped) {
       drawHud(popped);
       const cur = tracker.current, pred = tracker.pred;
@@ -121,6 +125,7 @@
             ${g && frac >= 1 ? `<p class="small" style="color:var(--good);margin-top:8px;font-weight:700">${icon('check')} Dose reached</p>` : ''}</div></div>`;
     }
 
+    // The list of exercises done so far in this workout.
     function drawTally() {
       const names = Object.keys(tracker.tallies);
       const box = el.querySelector('#tally');
@@ -144,6 +149,7 @@
 
     const RPE = ['Nothing', 'Very light', 'Light', 'Moderate', 'Somewhat hard', 'Hard', 'Hard', 'Very hard', 'Very hard', 'Extremely hard', 'Maximal'];
     const PAIN = ['None', 'Mild', 'Mild', 'Mild', 'Moderate', 'Moderate', 'Moderate', 'Severe', 'Severe', 'Severe', 'Worst'];
+    // The "Save to my record" card (only exercises from the plan are saved).
     function drawSave() {
       const box = el.querySelector('#save-card');
       const savable = Object.keys(tracker.tallies).filter((n) => plan.has(n) && (tracker.tallies[n].reps > 0 || tracker.tallies[n].seconds >= 30));
@@ -163,6 +169,7 @@
       if (btn) btn.onclick = act(save);
     }
 
+    // The status line over the camera: what it sees or what to do.
     function drawLabel() {
       const f = lastSeen, cur = tracker.current;
       let text = '', cls = '';
@@ -176,6 +183,7 @@
       label.className = `cam-label ${cls}`;
     }
 
+    // Sends the current exercise and count to the Live class board.
     function pushLive() {
       const name = tracker.current || lastShown;
       if (!name) return;
@@ -187,6 +195,7 @@
 
     // ---------- tracking ----------
     let lastTimedDraw = 0;
+    // Handles a camera frame: recognises the exercise, counts reps, speaks and redraws.
     function onFrame(f) {
       if (closed) return;
       lastSeen = f;
@@ -220,6 +229,7 @@
       drawLabel();
     }
 
+    // Starts the chosen camera; explains clearly if it cannot.
     async function startCamera() {
       if (!DL.camera.supported()) throw new Error('This browser cannot use the camera. Try Chrome or Safari.');
       stopCamera();
@@ -244,6 +254,7 @@
         startBtn.disabled = false;
       }
     }
+    // Stops the camera and clears the picture.
     function stopCamera() {
       if (cam) cam.stop();
       cam = null;
@@ -262,6 +273,7 @@
       choice = which.value;
     }
 
+    // Saves the workout as a session on the participant's record.
     async function save() {
       const rpe = Number(el.querySelector('#rpe').value), pain = Number(el.querySelector('#pain').value);
       const btn = el.querySelector('#save');

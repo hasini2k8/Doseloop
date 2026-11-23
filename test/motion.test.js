@@ -1,4 +1,7 @@
 'use strict';
+// Tests for the camera (web/motion.js): the exercise model, automatic tracking, rep counting
+// (including on real MediaPipe recordings in ml/data, skipped when they are not on the machine),
+// smoothing, posture and form checks.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
